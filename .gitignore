@@ -79,3 +79,4 @@ windows/sign.cer
 /key.pem
 /sign.pfx
 .ci-secrets-export/
+!hiddify-core/hiddify-sing-box/replace/sing-tun/**/*.dll
