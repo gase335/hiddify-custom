@@ -23,10 +23,22 @@ jobs:
           go-version-file: hiddify-core/go.mod
           cache-dependency-path: hiddify-core/go.sum
 
-      - name: Setup MinGW-w64
-        uses: egor-tensin/setup-mingw@v2
-        with:
-          platform: x64
+      - name: Install MinGW-w64 (fast, main archive only)
+        run: |
+          if ! command -v x86_64-w64-mingw32-gcc >/dev/null 2>&1; then
+            sudo DEBIAN_FRONTEND=noninteractive apt-get \
+              -o Dir::Etc::sourceparts="-" \
+              -o APT::Get::List-Cleanup="0" \
+              -o Acquire::http::Timeout=15 \
+              -o Acquire::Retries=2 \
+              update
+            sudo DEBIAN_FRONTEND=noninteractive apt-get \
+              -o Dir::Etc::sourceparts="-" \
+              -o Acquire::http::Timeout=15 \
+              -o Acquire::Retries=2 \
+              install -y --no-install-recommends gcc-mingw-w64-x86-64
+          fi
+          x86_64-w64-mingw32-gcc --version
 
       - name: Run SubPool & Inbound unit tests
         working-directory: hiddify-core
