@@ -23,17 +23,15 @@ jobs:
           go-version-file: hiddify-core/go.mod
           cache-dependency-path: hiddify-core/go.sum
 
-      - name: Install MinGW-w64 (fast, main archive only)
+      - name: Install MinGW-w64 (fast, Ubuntu archive only)
         run: |
           if ! command -v x86_64-w64-mingw32-gcc >/dev/null 2>&1; then
+            sudo find /etc/apt/sources.list.d -type f ! -name 'ubuntu.sources' -delete
             sudo DEBIAN_FRONTEND=noninteractive apt-get \
-              -o Dir::Etc::sourceparts="-" \
-              -o APT::Get::List-Cleanup="0" \
               -o Acquire::http::Timeout=15 \
               -o Acquire::Retries=2 \
               update
             sudo DEBIAN_FRONTEND=noninteractive apt-get \
-              -o Dir::Etc::sourceparts="-" \
               -o Acquire::http::Timeout=15 \
               -o Acquire::Retries=2 \
               install -y --no-install-recommends gcc-mingw-w64-x86-64
