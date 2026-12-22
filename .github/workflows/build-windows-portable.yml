@@ -1,0 +1,142 @@
+name: Build Windows Portable
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-core:
+    name: Build hiddify-core (windows-amd64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: hiddify-core/go.mod
+          cache-dependency-path: hiddify-core/go.sum
+
+      - name: Install MinGW-w64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-x86-64
+
+      - name: Run SubPool & Inbound unit tests
+        working-directory: hiddify-core
+        run: |
+          cd hiddify-sing-box
+          go test -v -run TestSubPool ./protocol/group/...
+          cd ..
+          TAGS=$(make -s print-TAGS)
+          go test -v -tags "${TAGS},with_purego" -run "TestBuildSubscriptionPoolOutbounds|TestDedicatedSocksServerInbound|TestVPNMode|TestSharing|TestProxyMode|TestSystemProxy|TestPortSwitches" ./v2/config/...
+
+      - name: Build hiddify-core Windows x64
+        working-directory: hiddify-core
+        env:
+          CODE_VERSION: "-X github.com/hiddify/hiddify-core/v2/hcommon/constants.Version=v5.9.15 -X github.com/sagernet/sing-box/constant.Version=1.13.0"
+          VERSION: "v5.9.15"
+        run: |
+          make windows-amd64 VERSION=v5.9.15
+          ls -lh bin/
+
+      - name: Upload hiddify-core Windows binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: hiddify-core-windows-amd64
+          path: |
+            hiddify-core/bin/hiddify-core.dll
+            hiddify-core/bin/libcronet.dll
+            hiddify-core/bin/HiddifyCore.exe
+            hiddify-core/bin/HiddifyAdmin.exe
+            hiddify-core/bin/HiddifyCoreEngine.exe
+          retention-days: 7
+          if-no-files-found: error
+
+  build-windows-portable:
+    name: Build Hiddify Windows Portable x64
+    needs: build-core
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.5'
+          channel: stable
+          cache: true
+
+      - name: Download hiddify-core Windows binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: hiddify-core-windows-amd64
+          path: hiddify-core/bin
+
+      - name: Verify core binaries
+        shell: pwsh
+        run: |
+          Get-ChildItem hiddify-core\bin
+          foreach ($f in @("hiddify-core.dll","libcronet.dll","HiddifyCore.exe","HiddifyAdmin.exe","HiddifyCoreEngine.exe")) {
+            if (!(Test-Path "hiddify-core\bin\$f")) { throw "Missing hiddify-core\bin\$f" }
+          }
+
+      - name: Install packages & generate code
+        shell: pwsh
+        run: |
+          flutter pub get
+          dart run build_runner build --delete-conflicting-outputs
+          dart run slang
+
+      - name: Build Windows Release (Portable)
+        shell: pwsh
+        run: |
+          flutter build windows --release --target lib/main_prod.dart --dart-define=portable=true --dart-define=commit=${{ github.sha }}
+
+      - name: Package Portable ZIP
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist\Hiddify | Out-Null
+          Copy-Item -Recurse -Force build\windows\x64\runner\Release\* dist\Hiddify\
+          @"
+          @echo off
+          setlocal
+          set PORT=10808
+          if not "%~1"=="" set PORT=%~1
+          echo Adding Windows Firewall rule for Hiddify SOCKS5 LAN access (TCP/UDP port %PORT%)...
+          netsh advfirewall firewall delete rule name="Hiddify SOCKS5 LAN" >nul 2>&1
+          netsh advfirewall firewall add rule name="Hiddify SOCKS5 LAN" dir=in action=allow protocol=TCP localport=%PORT% profile=private,domain,public
+          netsh advfirewall firewall add rule name="Hiddify SOCKS5 LAN" dir=in action=allow protocol=UDP localport=%PORT% profile=private,domain,public
+          echo Done! Devices in your local network can now connect to port %PORT%.
+          pause
+          "@ | Set-Content -Encoding ASCII -Path dist\Hiddify\Allow-SOCKS5-LAN-Firewall.bat
+          Compress-Archive -Path dist\Hiddify -DestinationPath dist\Hiddify-Windows-Portable-x64.zip -Force
+          Get-ChildItem dist\Hiddify-Windows-Portable-x64.zip
+
+      - name: Upload Portable ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hiddify-Windows-Portable-x64
+          path: dist/Hiddify-Windows-Portable-x64.zip
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "v5.9.15-custom"
+          gh release delete $tag --yes 2>$null
+          git tag -f $tag
+          git push -f origin $tag
+          gh release create $tag dist\Hiddify-Windows-Portable-x64.zip `
+            --title "Hiddify 5.9.15 Portable (SOCKS5 + 3-Sub Pool)" `
+            --notes "Custom Windows x64 Portable build with dedicated SOCKS5 server (custom login/password or none, custom bind IP with LAN IP suggestions, LAN access) and 3-subscription warm failover pool (1s timeout)."

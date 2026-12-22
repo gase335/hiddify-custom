@@ -1,0 +1,134 @@
+package config
+
+import (
+	"net/netip"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	C "github.com/sagernet/sing-box/constant"
+	"github.com/sagernet/sing-box/experimental/libbox"
+	"github.com/sagernet/sing-box/option"
+)
+
+func TestBuildSubscriptionPoolOutbounds(t *testing.T) {
+	dir := t.TempDir()
+	sub1 := filepath.Join(dir, "sub1.json")
+	sub2 := filepath.Join(dir, "sub2.json")
+	sub3 := filepath.Join(dir, "sub3.json")
+
+	writeSub := func(path, tag, server string, port int) {
+		t.Helper()
+		body := `{"outbounds":[{"type":"socks","tag":"` + tag + `","server":"` + server + `","server_port":` + itoa(port) + `}]}`
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeSub(sub1, "eu-1", "1.1.1.1", 1080)
+	writeSub(sub2, "us-1", "2.2.2.2", 1081)
+	writeSub(sub3, "jp-1", "3.3.3.3", 1082)
+
+	hopt := DefaultHiddifyOptions()
+	hopt.SubscriptionPool = SubscriptionPoolOptions{
+		Enabled:           true,
+		ProfilePaths:      []string{sub1, sub2, sub3},
+		ProfileNames:      []string{"Alpha", "Beta", "Gamma"},
+		FailoverTimeoutMs: 1000,
+		ProbeIntervalSec:  8,
+	}
+
+	opts, err := BuildConfig(libbox.BaseContext(nil), hopt, &ReadOptions{Path: sub1})
+	if err != nil {
+		t.Fatalf("BuildConfig with pool: %v", err)
+	}
+
+	var foundPool *option.SubPoolOutboundOptions
+	var foundSelect *option.SelectorOutboundOptions
+	for _, o := range opts.Outbounds {
+		if o.Tag == OutboundSubPoolTag && o.Type == C.TypeSubPool {
+			foundPool = o.Options.(*option.SubPoolOutboundOptions)
+		}
+		if o.Tag == OutboundSelectTag && o.Type == C.TypeSelector {
+			foundSelect = o.Options.(*option.SelectorOutboundOptions)
+		}
+	}
+	if foundPool == nil {
+		t.Fatalf("missing %s outbound", OutboundSubPoolTag)
+	}
+	if len(foundPool.Outbounds) != 3 {
+		t.Fatalf("expected 3 subscription slots, got %v", foundPool.Outbounds)
+	}
+	if time.Duration(foundPool.FailoverTimeout) != time.Second {
+		t.Fatalf("expected 1s failover timeout, got %v", time.Duration(foundPool.FailoverTimeout))
+	}
+	if foundSelect == nil || foundSelect.Default != OutboundSubPoolTag {
+		t.Fatalf("expected select default to be %s, got %+v", OutboundSubPoolTag, foundSelect)
+	}
+}
+
+func TestDedicatedSocksServerInbound(t *testing.T) {
+	ctx := libbox.BaseContext(nil)
+
+	// No auth, custom LAN IP
+	hopt := DefaultHiddifyOptions()
+	hopt.EnableTun = true
+	hopt.SocksServerEnabled = true
+	hopt.SocksServerListen = "192.168.1.50"
+	hopt.SocksServerPort = 10808
+	opts, err := BuildConfig(ctx, hopt, &ReadOptions{Content: oneProxyProfile})
+	if err != nil {
+		t.Fatalf("BuildConfig socks no-auth: %v", err)
+	}
+	var socksOpt *option.SocksInboundOptions
+	for _, inb := range opts.Inbounds {
+		if inb.Type == C.TypeSOCKS {
+			socksOpt = inb.Options.(*option.SocksInboundOptions)
+		}
+	}
+	if socksOpt == nil {
+		t.Fatal("dedicated socks inbound not opened in VPN mode")
+	}
+	if socksOpt.ListenPort != 10808 || len(socksOpt.Users) != 0 {
+		t.Fatalf("unexpected socks inbound: %+v", socksOpt)
+	}
+
+	// Custom username & password + AllowLAN upgrades 127.0.0.1 to 0.0.0.0
+	hopt2 := DefaultHiddifyOptions()
+	hopt2.SocksServerEnabled = true
+	hopt2.SocksServerListen = "127.0.0.1"
+	hopt2.SocksServerPort = 10809
+	hopt2.SocksServerAllowLAN = true
+	hopt2.SocksServerUsername = "myuser"
+	hopt2.SocksServerPassword = "mypass"
+	opts2, err := BuildConfig(ctx, hopt2, &ReadOptions{Content: oneProxyProfile})
+	if err != nil {
+		t.Fatalf("BuildConfig socks auth+lan: %v", err)
+	}
+	var socksOpt2 *option.SocksInboundOptions
+	for _, inb := range opts2.Inbounds {
+		if inb.Type == C.TypeSOCKS {
+			socksOpt2 = inb.Options.(*option.SocksInboundOptions)
+		}
+	}
+	if socksOpt2 == nil || len(socksOpt2.Users) != 1 || socksOpt2.Users[0].Username != "myuser" || socksOpt2.Users[0].Password != "mypass" {
+		t.Fatalf("unexpected socks auth inbound: %+v", socksOpt2)
+	}
+	if netip.Addr(*socksOpt2.Listen).String() != "0.0.0.0" {
+		t.Fatalf("expected AllowLAN to bind 0.0.0.0, got %s", netip.Addr(*socksOpt2.Listen).String())
+	}
+}
+
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	var b [20]byte
+	i := len(b)
+	for n > 0 {
+		i--
+		b[i] = byte('0' + n%10)
+		n /= 10
+	}
+	return string(b[i:])
+}
