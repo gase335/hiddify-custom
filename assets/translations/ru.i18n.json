@@ -780,6 +780,14 @@
           "addressCard": "Адрес для подключения к SOCKS5",
           "lanConnectHint": "Для устройств в локальной сети используйте",
           "copied": "Скопировано"
+        },
+        "httpServer": {
+          "group": "HTTP прокси-сервер",
+          "enable": "Включить HTTP-прокси",
+          "enableHint": "HTTP/HTTPS-прокси, работает в любых режимах (VPN и Прокси)",
+          "listenIpTitle": "Выбор IP для HTTP-прокси",
+          "port": "Порт HTTP-прокси",
+          "addressCard": "Адрес для подключения к HTTP-прокси"
         }
       },
       "tlsTricks": {
@@ -1334,6 +1342,7 @@
       "copyLink": "Копировать ссылку",
       "telegramLink": "Ссылка для Telegram",
       "fullLink": "Полная ссылка",
+      "httpLink": "Ссылка HTTP-прокси",
       "portRange": "Укажите порт от 1024 до 65535",
       "passwordTooShort": "Не меньше 4 символов",
       "edit": "Изменить"

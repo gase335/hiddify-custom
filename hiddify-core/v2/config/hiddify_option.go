@@ -127,6 +127,13 @@ type InboundOptions struct {
 	SocksServerUsername string `json:"socks-server-username,omitempty"`
 	SocksServerPassword string `json:"socks-server-password,omitempty"`
 	SocksServerAllowLAN bool   `json:"socks-server-allow-lan,omitempty"`
+	// Dedicated HTTP/HTTPS proxy server (works in all service modes including VPN, with custom IP, port, optional auth, and LAN access).
+	HttpServerEnabled  bool   `json:"http-server-enabled,omitempty"`
+	HttpServerListen   string `json:"http-server-listen,omitempty"`
+	HttpServerPort     uint16 `json:"http-server-port,omitempty"`
+	HttpServerUsername string `json:"http-server-username,omitempty"`
+	HttpServerPassword string `json:"http-server-password,omitempty"`
+	HttpServerAllowLAN bool   `json:"http-server-allow-lan,omitempty"`
 	// LocalProxyAuth makes the local port ask for ProxySecret as well. Off by default: browsers can not
 	// send a SOCKS5 password, nor can a system proxy, which never asks for it.
 	LocalProxyAuth bool `json:"local-proxy-auth,omitempty"`
@@ -219,6 +226,9 @@ func DefaultHiddifyOptions() *HiddifyOptions {
 			SocksServerEnabled: false,
 			SocksServerListen:  "127.0.0.1",
 			SocksServerPort:    10808,
+			HttpServerEnabled:  false,
+			HttpServerListen:   "127.0.0.1",
+			HttpServerPort:     10809,
 			MTU:                9000,
 			StrictRoute:    true,
 			TUNStack:       "sing15",

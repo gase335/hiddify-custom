@@ -125,3 +125,67 @@ func TestDedicatedSocksServerInbound(t *testing.T) {
 		t.Fatalf("expected AllowLAN to bind 0.0.0.0, got %s", netip.Addr(*socksOpt2.Listen).String())
 	}
 }
+
+func TestDedicatedHttpServerInbound(t *testing.T) {
+	ctx := libbox.BaseContext(nil)
+
+	// No auth, custom LAN IP, open alongside SOCKS5 in VPN (TUN) mode
+	hopt := config.DefaultHiddifyOptions()
+	hopt.EnableTun = true
+	hopt.SocksServerEnabled = true
+	hopt.SocksServerPort = 10808
+	hopt.HttpServerEnabled = true
+	hopt.HttpServerListen = "192.168.1.50"
+	hopt.HttpServerPort = 10809
+	opts, err := config.BuildConfig(ctx, hopt, &config.ReadOptions{Content: testSingleProxyProfile})
+	if err != nil {
+		t.Fatalf("BuildConfig http no-auth: %v", err)
+	}
+	var httpOpt *option.HTTPInboundOptions
+	var socksFound bool
+	for _, inb := range opts.Inbounds {
+		if inb.Type == C.TypeHTTP {
+			httpOpt = inb.Options.(*option.HTTPInboundOptions)
+		}
+		if inb.Type == C.TypeSOCKS {
+			socksFound = true
+		}
+	}
+	if !socksFound {
+		t.Fatal("expected SOCKS5 inbound alongside HTTP inbound")
+	}
+	if httpOpt == nil {
+		t.Fatal("dedicated http inbound not opened in VPN mode")
+	}
+	if httpOpt.ListenPort != 10809 || len(httpOpt.Users) != 0 {
+		t.Fatalf("unexpected http inbound: %+v", httpOpt)
+	}
+	if netip.Addr(*httpOpt.Listen).String() != "192.168.1.50" {
+		t.Fatalf("expected listen 192.168.1.50, got %s", netip.Addr(*httpOpt.Listen).String())
+	}
+
+	// Custom username & password + AllowLAN upgrades 127.0.0.1 to 0.0.0.0
+	hopt2 := config.DefaultHiddifyOptions()
+	hopt2.HttpServerEnabled = true
+	hopt2.HttpServerListen = "127.0.0.1"
+	hopt2.HttpServerPort = 18080
+	hopt2.HttpServerAllowLAN = true
+	hopt2.HttpServerUsername = "httpuser"
+	hopt2.HttpServerPassword = "httppass"
+	opts2, err := config.BuildConfig(ctx, hopt2, &config.ReadOptions{Content: testSingleProxyProfile})
+	if err != nil {
+		t.Fatalf("BuildConfig http auth+lan: %v", err)
+	}
+	var httpOpt2 *option.HTTPInboundOptions
+	for _, inb := range opts2.Inbounds {
+		if inb.Type == C.TypeHTTP {
+			httpOpt2 = inb.Options.(*option.HTTPInboundOptions)
+		}
+	}
+	if httpOpt2 == nil || len(httpOpt2.Users) != 1 || httpOpt2.Users[0].Username != "httpuser" || httpOpt2.Users[0].Password != "httppass" {
+		t.Fatalf("unexpected http auth inbound: %+v", httpOpt2)
+	}
+	if netip.Addr(*httpOpt2.Listen).String() != "0.0.0.0" {
+		t.Fatalf("expected AllowLAN to bind 0.0.0.0, got %s", netip.Addr(*httpOpt2.Listen).String())
+	}
+}

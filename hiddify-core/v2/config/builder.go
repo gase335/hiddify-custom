@@ -60,6 +60,7 @@ const (
 	// the LAN sharing port, apart from this device's own (proxyListeners)
 	InboundLanSharingTag = "lan-sharing-in"
 	InboundSocksTag      = "socks-in"
+	InboundHttpTag       = "http-in"
 	InboundTProxy        = "tproxy-in"
 	InboundRedirect      = "redirect-in"
 	InboundDirectTag     = "dns-in"
@@ -620,6 +621,18 @@ func setInbound(options *option.Options, hopt *HiddifyOptions) {
 			Type: C.TypeSOCKS,
 			Tag:  listener.tag,
 			Options: &option.SocksInboundOptions{
+				ListenOptions: option.ListenOptions{Listen: &addr, ListenPort: listener.port},
+				Users:         listener.users,
+			},
+		})
+	}
+
+	for _, listener := range httpServerListeners(hopt, ipv6Enable) {
+		addr := badoption.Addr(listener.addr)
+		options.Inbounds = append(options.Inbounds, option.Inbound{
+			Type: C.TypeHTTP,
+			Tag:  listener.tag,
+			Options: &option.HTTPInboundOptions{
 				ListenOptions: option.ListenOptions{Listen: &addr, ListenPort: listener.port},
 				Users:         listener.users,
 			},

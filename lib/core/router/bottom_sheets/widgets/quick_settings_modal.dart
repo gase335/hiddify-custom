@@ -59,6 +59,20 @@ class QuickSettingsModal extends HookConsumerWidget {
                 context.goNamed('inboundOptions');
               },
             ),
+            ListTile(
+              title: Text(t.pages.settings.inbound.httpServer.group),
+              subtitle: Text(
+                '${ref.watch(ConfigOptions.httpServerAllowLan) && (ref.watch(ConfigOptions.httpServerListen).isEmpty || ref.watch(ConfigOptions.httpServerListen) == '127.0.0.1') ? '0.0.0.0' : ref.watch(ConfigOptions.httpServerListen)}:${ref.watch(ConfigOptions.httpServerPort)}',
+              ),
+              trailing: Switch.adaptive(
+                value: ref.watch(ConfigOptions.httpServerEnabled),
+                onChanged: ref.read(ConfigOptions.httpServerEnabled.notifier).update,
+              ),
+              onTap: () {
+                Navigator.of(context).pop();
+                context.goNamed('inboundOptions');
+              },
+            ),
             const Divider(height: 2, thickness: 2),
             if (_classicChainLayout) const ChainQuickSettings() else const ChainQuickToggles(),
             // const Gap(12),

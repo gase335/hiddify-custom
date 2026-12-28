@@ -509,6 +509,7 @@ class LanSharingQrDialog extends HookConsumerWidget {
     final host = ip == null || ip.isLoopback ? null : ip.address;
     const name = QrCodeDialogConst.lanProfileName;
     final link = host == null ? null : 'socks://${_userInfo(customUser, secret)}$host:$port#$name';
+    final httpLink = host == null ? null : 'http://${_userInfo(customUser, secret)}$host:$port';
 
     final content = Column(
       children: [
@@ -529,13 +530,17 @@ class LanSharingQrDialog extends HookConsumerWidget {
           username: effectiveUser,
           password: (secret.isEmpty && customUser.isEmpty) ? null : secret,
           onSetPassword: () => ref.read(ConfigOptions.lanSharingPassword.notifier).update(generateProxySecret()),
+          onRemovePassword: () async {
+            await ref.read(ConfigOptions.lanSharingUsername.notifier).update('');
+            await ref.read(ConfigOptions.lanSharingPassword.notifier).update('');
+          },
         ),
       ],
     );
 
     return _ProxyDialogFrame(
       header: header,
-      links: host == null ? null : (telegram: _telegramLink(host, port, customUser, secret), full: link!),
+      links: host == null ? null : (telegram: _telegramLink(host, port, customUser, secret), full: link!, http: httpLink!),
       // while it is off there is no link to copy
       copyLink: shared,
       children: [
@@ -580,6 +585,7 @@ class LocalProxyDialog extends ConsumerWidget {
     final asked = auth ? secret : '';
     const host = '127.0.0.1';
     final link = 'socks://${_userInfo(askedUser, asked)}$host:$port#${QrCodeDialogConst.localhostProfileName}';
+    final httpLink = 'http://${_userInfo(askedUser, asked)}$host:$port';
 
     // A password that is asked must exist: one the user removed in the settings gets a new one.
     Future<void> setPassword() async {
@@ -589,7 +595,7 @@ class LocalProxyDialog extends ConsumerWidget {
 
     return _ProxyDialogFrame(
       header: header,
-      links: (telegram: _telegramLink(host, port, askedUser, asked), full: link),
+      links: (telegram: _telegramLink(host, port, askedUser, asked), full: link, http: httpLink),
       footer: onPick ? const _DontShowAgain() : null,
       children: [
         _Steps(t.dialogs.localProxy.steps),
@@ -610,8 +616,8 @@ class LocalProxyDialog extends ConsumerWidget {
   }
 }
 
-/// The two links of a proxy dialog's Copy link menu.
-typedef _Links = ({String telegram, String full});
+/// The links of a proxy dialog's Copy link menu.
+typedef _Links = ({String telegram, String full, String http});
 
 /// A proxy dialog: [header] (the tabs), [children], [footer], then Copy link — off while [links]
 /// is null, and left out unless [copyLink] — and Close.
@@ -692,6 +698,11 @@ class _CopyLinkButton extends HookConsumerWidget {
             onPressed: () => copy(links.full),
             child: Text(text.fullLink),
           ),
+          MenuItemButton(
+            leadingIcon: const Icon(Icons.http_rounded),
+            onPressed: () => copy(links.http),
+            child: Text(text.httpLink),
+          ),
         ],
       ],
       builder: (context, menu, _) => TextButton(
@@ -737,21 +748,34 @@ class _ProxyFields extends HookConsumerWidget {
     final username = this.username;
 
     Widget editor(_Field field) => _FieldEditor(
-      label: field == _Field.port ? t.dialogs.qrCode.port : t.dialogs.qrCode.password,
-      initial: field == _Field.port ? '$port' : password ?? '',
+      label: switch (field) {
+        _Field.port => t.dialogs.qrCode.port,
+        _Field.username => t.dialogs.qrCode.username,
+        _Field.password => t.dialogs.qrCode.password,
+      },
+      initial: switch (field) {
+        _Field.port => '$port',
+        _Field.username => username,
+        _Field.password => password ?? '',
+      },
+      digitsOnly: field == _Field.port,
       mono: field == _Field.password,
       validate: (value) => switch (field) {
         _Field.port => switch (int.tryParse(value)) {
           final p? when p >= 1024 && p <= 65535 => null,
           _ => text.portRange,
         },
+        _Field.username => null,
         _Field.password => null,
       },
       onSave: (value) async {
-        if (field == _Field.port) {
-          await onPortSaved(int.parse(value));
-        } else {
-          await ref.read(ConfigOptions.lanSharingPassword.notifier).update(value);
+        switch (field) {
+          case _Field.port:
+            await onPortSaved(int.parse(value));
+          case _Field.username:
+            await ref.read(ConfigOptions.lanSharingUsername.notifier).update(value);
+          case _Field.password:
+            await ref.read(ConfigOptions.lanSharingPassword.notifier).update(value);
         }
         editing.value = null;
       },
@@ -810,19 +834,26 @@ class _ProxyFields extends HookConsumerWidget {
           const Gap(8),
           if (password == null)
             _NoPasswordBar(text.noPassword, action: text.setPassword, onAction: onSetPassword)
+          else if (editing.value == _Field.username)
+            editor(_Field.username)
           else if (editing.value == _Field.password)
             editor(_Field.password)
           else
             Row(
               children: [
-                IntrinsicWidth(
-                  child: _CopyTile(label: t.dialogs.qrCode.username, value: _Value(username), copyText: username),
+                Expanded(
+                  child: _CopyTile(
+                    label: t.dialogs.qrCode.username,
+                    value: _Value(username),
+                    copyText: username,
+                    action: edit(_Field.username),
+                  ),
                 ),
                 const Gap(8),
                 Expanded(
                   child: _CopyTile(
                     label: t.dialogs.qrCode.password,
-                    value: const _Value('••••••••'),
+                    value: password.isEmpty ? const _Value('—') : const _Value('••••••••'),
                     copyText: password,
                     action: edit(_Field.password),
                   ),
@@ -851,7 +882,7 @@ String _telegramLink(String host, int port, String username, String secret) {
 }
 
 /// The values of the local proxy dialog that can be edited.
-enum _Field { port, password }
+enum _Field { port, username, password }
 
 /// Telegram's own blue, beside its link.
 const _telegramBlue = Color(0xFF2AABEE);
@@ -865,6 +896,7 @@ class _FieldEditor extends HookWidget {
     required this.validate,
     required this.onSave,
     required this.onCancel,
+    this.digitsOnly = false,
     this.mono = false,
     this.remove,
   });
@@ -874,6 +906,7 @@ class _FieldEditor extends HookWidget {
   final String? Function(String) validate;
   final ValueChanged<String> onSave;
   final VoidCallback onCancel;
+  final bool digitsOnly;
   final bool mono;
 
   /// An action under the field that clears the value instead of saving one.
@@ -899,8 +932,10 @@ class _FieldEditor extends HookWidget {
       controller: controller,
       autofocus: true,
       textDirection: TextDirection.ltr,
-      keyboardType: mono ? TextInputType.visiblePassword : TextInputType.number,
-      inputFormatters: mono ? null : [FilteringTextInputFormatter.digitsOnly],
+      keyboardType: digitsOnly ? TextInputType.number : (mono ? TextInputType.visiblePassword : TextInputType.text),
+      inputFormatters: digitsOnly ? [FilteringTextInputFormatter.digitsOnly] : null,
+      autocorrect: false,
+      enableSuggestions: false,
       style: mono ? ProxySecretText.styleOf(style) : style,
       onSubmitted: (_) => save(),
       decoration: InputDecoration(

@@ -67,6 +67,7 @@ class InboundOptionsPage extends HookConsumerWidget with AppLogger {
             presentChoice: (value) => value.present(t),
           ),
           const SocksServerSection(),
+          const HttpServerSection(),
           _GroupHeader(text.localProxy),
           ValuePreferenceWidget(
             value: mixedPort,
@@ -186,6 +187,7 @@ class _ProxyUsernameTile extends ConsumerWidget {
       leading: const Icon(Icons.person_outline_rounded),
       title: Text(text.proxyUsername),
       subtitle: Text(username.isEmpty ? text.proxyUsernameHint : username),
+      trailing: const Icon(Icons.edit_outlined),
       onTap: () => editProxyUsername(ref),
     );
   }

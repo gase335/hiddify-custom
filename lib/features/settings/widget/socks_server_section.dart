@@ -6,7 +6,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hiddify/core/localization/translations.dart';
 import 'package:hiddify/core/notification/in_app_notification_controller.dart';
-import 'package:hiddify/core/router/dialog/dialog_notifier.dart';
+import 'package:hiddify/core/utils/preferences_utils.dart';
 import 'package:hiddify/core/utils/proxy_secret.dart';
 import 'package:hiddify/features/common/qr_code_dialog.dart';
 import 'package:hiddify/features/settings/data/config_option_repository.dart';
@@ -59,21 +59,181 @@ Future<List<_LanCandidate>> _discoverLanIps(WidgetRef ref) async {
   return results;
 }
 
-class SocksServerSection extends HookConsumerWidget {
+class SocksServerSection extends ConsumerWidget {
   const SocksServerSection({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translationsProvider).requireValue;
-    final text = t.pages.settings.inbound.socksServer;
+    final s = t.pages.settings.inbound.socksServer;
+    final otherPort = ref.watch(ConfigOptions.httpServerPort);
+    return _CustomProxyServerSection(
+      scheme: 'socks5',
+      icon: Icons.dns_rounded,
+      enabledPref: ConfigOptions.socksServerEnabled,
+      listenPref: ConfigOptions.socksServerListen,
+      allowLanPref: ConfigOptions.socksServerAllowLan,
+      portPref: ConfigOptions.socksServerPort,
+      usernamePref: ConfigOptions.socksServerUsername,
+      passwordPref: ConfigOptions.socksServerPassword,
+      reservedPort: otherPort,
+      strings: _ProxyServerStrings(
+        group: s.group,
+        enable: s.enable,
+        enableHint: s.enableHint,
+        listenIp: s.listenIp,
+        listenIpTitle: s.listenIpTitle,
+        localhostLabel: s.localhostLabel,
+        allLanLabel: s.allLanLabel,
+        lanIpLabel: s.lanIpLabel,
+        customIpLabel: s.customIpLabel,
+        customIpHint: s.customIpHint,
+        invalidIp: s.invalidIp,
+        allowLan: s.allowLan,
+        allowLanHint: s.allowLanHint,
+        port: s.port,
+        username: s.username,
+        password: s.password,
+        noAuth: s.noAuth,
+        clearAuth: s.clearAuth,
+        addressCard: s.addressCard,
+        lanConnectHint: s.lanConnectHint,
+        copied: s.copied,
+      ),
+    );
+  }
+}
+
+class HttpServerSection extends ConsumerWidget {
+  const HttpServerSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translationsProvider).requireValue;
+    final h = t.pages.settings.inbound.httpServer;
+    final s = t.pages.settings.inbound.socksServer;
+    final otherPort = ref.watch(ConfigOptions.socksServerPort);
+    return _CustomProxyServerSection(
+      scheme: 'http',
+      icon: Icons.http_rounded,
+      enabledPref: ConfigOptions.httpServerEnabled,
+      listenPref: ConfigOptions.httpServerListen,
+      allowLanPref: ConfigOptions.httpServerAllowLan,
+      portPref: ConfigOptions.httpServerPort,
+      usernamePref: ConfigOptions.httpServerUsername,
+      passwordPref: ConfigOptions.httpServerPassword,
+      reservedPort: otherPort,
+      strings: _ProxyServerStrings(
+        group: h.group,
+        enable: h.enable,
+        enableHint: h.enableHint,
+        listenIp: s.listenIp,
+        listenIpTitle: h.listenIpTitle,
+        localhostLabel: s.localhostLabel,
+        allLanLabel: s.allLanLabel,
+        lanIpLabel: s.lanIpLabel,
+        customIpLabel: s.customIpLabel,
+        customIpHint: s.customIpHint,
+        invalidIp: s.invalidIp,
+        allowLan: s.allowLan,
+        allowLanHint: s.allowLanHint,
+        port: h.port,
+        username: s.username,
+        password: s.password,
+        noAuth: s.noAuth,
+        clearAuth: s.clearAuth,
+        addressCard: h.addressCard,
+        lanConnectHint: s.lanConnectHint,
+        copied: s.copied,
+      ),
+    );
+  }
+}
+
+class _ProxyServerStrings {
+  const _ProxyServerStrings({
+    required this.group,
+    required this.enable,
+    required this.enableHint,
+    required this.listenIp,
+    required this.listenIpTitle,
+    required this.localhostLabel,
+    required this.allLanLabel,
+    required this.lanIpLabel,
+    required this.customIpLabel,
+    required this.customIpHint,
+    required this.invalidIp,
+    required this.allowLan,
+    required this.allowLanHint,
+    required this.port,
+    required this.username,
+    required this.password,
+    required this.noAuth,
+    required this.clearAuth,
+    required this.addressCard,
+    required this.lanConnectHint,
+    required this.copied,
+  });
+
+  final String group;
+  final String enable;
+  final String enableHint;
+  final String listenIp;
+  final String listenIpTitle;
+  final String localhostLabel;
+  final String allLanLabel;
+  final String lanIpLabel;
+  final String customIpLabel;
+  final String customIpHint;
+  final String invalidIp;
+  final String allowLan;
+  final String allowLanHint;
+  final String port;
+  final String username;
+  final String password;
+  final String noAuth;
+  final String clearAuth;
+  final String addressCard;
+  final String lanConnectHint;
+  final String copied;
+}
+
+class _CustomProxyServerSection extends HookConsumerWidget {
+  const _CustomProxyServerSection({
+    required this.scheme,
+    required this.icon,
+    required this.enabledPref,
+    required this.listenPref,
+    required this.allowLanPref,
+    required this.portPref,
+    required this.usernamePref,
+    required this.passwordPref,
+    required this.reservedPort,
+    required this.strings,
+  });
+
+  final String scheme;
+  final IconData icon;
+  final StateNotifierProvider<PreferencesNotifier<bool, bool>, bool> enabledPref;
+  final StateNotifierProvider<PreferencesNotifier<String, String>, String> listenPref;
+  final StateNotifierProvider<PreferencesNotifier<bool, bool>, bool> allowLanPref;
+  final StateNotifierProvider<PreferencesNotifier<int, int>, int> portPref;
+  final StateNotifierProvider<PreferencesNotifier<String, String>, String> usernamePref;
+  final StateNotifierProvider<PreferencesNotifier<String, String>, String> passwordPref;
+  final int reservedPort;
+  final _ProxyServerStrings strings;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translationsProvider).requireValue;
     final theme = Theme.of(context);
 
-    final enabled = ref.watch(ConfigOptions.socksServerEnabled);
-    final listenIp = ref.watch(ConfigOptions.socksServerListen);
-    final allowLan = ref.watch(ConfigOptions.socksServerAllowLan);
-    final port = ref.watch(ConfigOptions.socksServerPort);
-    final username = ref.watch(ConfigOptions.socksServerUsername);
-    final password = ref.watch(ConfigOptions.socksServerPassword);
+    final enabled = ref.watch(enabledPref);
+    final listenIp = ref.watch(listenPref);
+    final allowLan = ref.watch(allowLanPref);
+    final port = ref.watch(portPref);
+    final username = ref.watch(usernamePref);
+    final password = ref.watch(passwordPref);
     final mixedPort = ref.watch(ConfigOptions.mixedPort);
     final lanPort = ref.watch(ConfigOptions.lanSharingPort);
 
@@ -91,12 +251,12 @@ class SocksServerSection extends HookConsumerWidget {
     final userInfo = hasAuth
         ? '${Uri.encodeComponent(username.trim())}:${Uri.encodeComponent(password.trim())}@'
         : '';
-    final socksUri = 'socks5://$userInfo$connectHost:$port';
+    final proxyUri = '$scheme://$userInfo$connectHost:$port';
 
-    bool validateSocksPort(String input) {
+    bool validatePort(String input) {
       if (!isPort(input)) return false;
       final parsed = int.tryParse(input);
-      return parsed != null && parsed != mixedPort && parsed != lanPort;
+      return parsed != null && parsed != mixedPort && parsed != lanPort && parsed != reservedPort;
     }
 
     Future<void> pickListenIp() async {
@@ -112,14 +272,14 @@ class SocksServerSection extends HookConsumerWidget {
             void submitCustom() {
               final raw = customController.text.trim();
               if (InternetAddress.tryParse(raw) == null) {
-                setState(() => errorText = text.invalidIp);
+                setState(() => errorText = strings.invalidIp);
                 return;
               }
               Navigator.of(dialogContext).pop(raw);
             }
 
             return AlertDialog(
-              title: Text(text.listenIpTitle),
+              title: Text(strings.listenIpTitle),
               content: SizedBox(
                 width: 400,
                 child: SingleChildScrollView(
@@ -129,14 +289,14 @@ class SocksServerSection extends HookConsumerWidget {
                     children: [
                       _IpChoiceTile(
                         ip: '127.0.0.1',
-                        subtitle: text.localhostLabel,
+                        subtitle: strings.localhostLabel,
                         selected: listenIp == '127.0.0.1' && !allowLan,
                         icon: Icons.computer_rounded,
                         onTap: () => Navigator.of(dialogContext).pop('127.0.0.1'),
                       ),
                       _IpChoiceTile(
                         ip: '0.0.0.0',
-                        subtitle: text.allLanLabel,
+                        subtitle: strings.allLanLabel,
                         selected: effectiveBindIp == '0.0.0.0',
                         icon: Icons.lan_rounded,
                         onTap: () => Navigator.of(dialogContext).pop('0.0.0.0'),
@@ -144,7 +304,7 @@ class SocksServerSection extends HookConsumerWidget {
                       for (final item in freshLanIps)
                         _IpChoiceTile(
                           ip: item.ip,
-                          subtitle: '${text.lanIpLabel} (${item.label})',
+                          subtitle: '${strings.lanIpLabel} (${item.label})',
                           selected: listenIp == item.ip,
                           icon: Icons.wifi_rounded,
                           onTap: () => Navigator.of(dialogContext).pop(item.ip),
@@ -153,9 +313,11 @@ class SocksServerSection extends HookConsumerWidget {
                       TextField(
                         controller: customController,
                         textDirection: TextDirection.ltr,
+                        autocorrect: false,
+                        enableSuggestions: false,
                         decoration: InputDecoration(
-                          labelText: text.customIpLabel,
-                          hintText: text.customIpHint,
+                          labelText: strings.customIpLabel,
+                          hintText: strings.customIpHint,
                           errorText: errorText,
                           border: const OutlineInputBorder(),
                         ),
@@ -182,53 +344,92 @@ class SocksServerSection extends HookConsumerWidget {
 
       customController.dispose();
       if (selected == null) return;
-      await ref.read(ConfigOptions.socksServerListen.notifier).update(selected);
+      await ref.read(listenPref.notifier).update(selected);
       if (selected == '127.0.0.1' || selected == '::1') {
-        await ref.read(ConfigOptions.socksServerAllowLan.notifier).update(false);
+        await ref.read(allowLanPref.notifier).update(false);
       } else {
-        await ref.read(ConfigOptions.socksServerAllowLan.notifier).update(true);
+        await ref.read(allowLanPref.notifier).update(true);
       }
     }
 
-    Future<void> editUsername() async {
-      final dialogs = ref.read(dialogNotifierProvider.notifier);
-      final typed = await dialogs.showSettingInput<String>(
-        title: text.username,
-        initialValue: username,
-        mapTo: (v) => v.trim(),
-        validator: (_) => true,
-        onReset: () {
-          ref.read(ConfigOptions.socksServerUsername.notifier).update('');
-        },
+    Future<String?> showCredentialDialog({
+      required String title,
+      required String initialValue,
+      bool allowGenerate = false,
+      bool mono = false,
+    }) async {
+      final controller = TextEditingController(text: initialValue);
+      final result = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(title),
+          content: SizedBox(
+            width: 360,
+            child: TextField(
+              controller: controller,
+              autofocus: true,
+              textDirection: TextDirection.ltr,
+              autocorrect: false,
+              enableSuggestions: false,
+              style: mono ? ProxySecretText.styleOf(theme.textTheme.bodyLarge) : null,
+              decoration: InputDecoration(
+                hintText: strings.noAuth,
+                border: const OutlineInputBorder(),
+              ),
+              onSubmitted: (_) => Navigator.of(dialogContext).pop(controller.text.trim()),
+            ),
+          ),
+          actions: [
+            if (allowGenerate)
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(generateProxySecret()),
+                child: Text(t.pages.settings.inbound.generateSecret),
+              ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(''),
+              child: Text(t.common.reset),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(MaterialLocalizations.of(dialogContext).cancelButtonLabel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(controller.text.trim()),
+              child: Text(MaterialLocalizations.of(dialogContext).saveButtonLabel),
+            ),
+          ],
+        ),
       );
-      if (typed == null || typed == username) return;
-      await ref.read(ConfigOptions.socksServerUsername.notifier).update(typed);
+      controller.dispose();
+      return result;
+    }
+
+    Future<void> editUsername() async {
+      final next = await showCredentialDialog(
+        title: strings.username,
+        initialValue: username,
+      );
+      if (next == null || next == username) return;
+      await ref.read(usernamePref.notifier).update(next);
     }
 
     Future<void> editPassword() async {
-      final dialogs = ref.read(dialogNotifierProvider.notifier);
-      var generate = false;
-      final typed = await dialogs.showSettingInput<String>(
-        title: text.password,
+      final next = await showCredentialDialog(
+        title: strings.password,
         initialValue: password,
-        mapTo: (v) => v.trim(),
-        validator: (_) => true,
-        optionalAction: (t.pages.settings.inbound.generateSecret, () => generate = true),
-        onReset: () {
-          ref.read(ConfigOptions.socksServerPassword.notifier).update('');
-        },
+        allowGenerate: true,
+        mono: true,
       );
-      final next = generate ? generateProxySecret() : typed;
       if (next == null || next == password) return;
-      await ref.read(ConfigOptions.socksServerPassword.notifier).update(next);
+      await ref.read(passwordPref.notifier).update(next);
     }
 
     Future<void> toggleAllowLan(bool value) async {
-      await ref.read(ConfigOptions.socksServerAllowLan.notifier).update(value);
+      await ref.read(allowLanPref.notifier).update(value);
       if (value && (listenIp.isEmpty || listenIp == '127.0.0.1' || listenIp == '::1')) {
-        await ref.read(ConfigOptions.socksServerListen.notifier).update('0.0.0.0');
+        await ref.read(listenPref.notifier).update('0.0.0.0');
       } else if (!value && listenIp == '0.0.0.0') {
-        await ref.read(ConfigOptions.socksServerListen.notifier).update('127.0.0.1');
+        await ref.read(listenPref.notifier).update('127.0.0.1');
       }
     }
 
@@ -238,35 +439,35 @@ class SocksServerSection extends HookConsumerWidget {
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(16, 20, 16, 4),
           child: Text(
-            text.group,
+            strings.group,
             style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary),
           ),
         ),
         SwitchListTile.adaptive(
-          title: Text(text.enable),
-          subtitle: Text(text.enableHint),
-          secondary: const Icon(Icons.dns_rounded),
+          title: Text(strings.enable),
+          subtitle: Text(strings.enableHint),
+          secondary: Icon(icon),
           value: enabled,
-          onChanged: ref.read(ConfigOptions.socksServerEnabled.notifier).update,
+          onChanged: ref.read(enabledPref.notifier).update,
         ),
         if (enabled) ...[
           ListTile(
             leading: const Icon(Icons.settings_ethernet_rounded),
-            title: Text(text.listenIp),
+            title: Text(strings.listenIp),
             subtitle: Text(
               effectiveBindIp == '0.0.0.0'
-                  ? '0.0.0.0 · ${text.allLanLabel}${primaryLanIp != null ? ' ($primaryLanIp)' : ''}'
+                  ? '0.0.0.0 · ${strings.allLanLabel}${primaryLanIp != null ? ' ($primaryLanIp)' : ''}'
                   : effectiveBindIp == '127.0.0.1'
-                  ? '127.0.0.1 · ${text.localhostLabel}'
+                  ? '127.0.0.1 · ${strings.localhostLabel}'
                   : effectiveBindIp,
             ),
             trailing: const Icon(Icons.edit_outlined),
             onTap: pickListenIp,
           ),
           SwitchListTile.adaptive(
-            title: Text(text.allowLan),
+            title: Text(strings.allowLan),
             subtitle: Text(
-              primaryLanIp != null ? '${text.allowLanHint} ($primaryLanIp:$port)' : text.allowLanHint,
+              primaryLanIp != null ? '${strings.allowLanHint} ($primaryLanIp:$port)' : strings.allowLanHint,
             ),
             secondary: const Icon(Icons.devices_rounded),
             value: allowLan || (effectiveBindIp != '127.0.0.1' && effectiveBindIp != '::1'),
@@ -274,54 +475,60 @@ class SocksServerSection extends HookConsumerWidget {
           ),
           ValuePreferenceWidget(
             value: port,
-            preferences: ref.watch(ConfigOptions.socksServerPort.notifier),
-            title: text.port,
+            preferences: ref.watch(portPref.notifier),
+            title: strings.port,
             icon: Icons.numbers_rounded,
             inputToValue: int.tryParse,
             digitsOnly: true,
-            validateInput: validateSocksPort,
+            validateInput: validatePort,
           ),
           ListTile(
             leading: const Icon(Icons.person_outline_rounded),
-            title: Text(text.username),
-            subtitle: Text(username.isEmpty ? text.noAuth : username),
-            trailing: username.isEmpty
-                ? null
-                : IconButton(
+            title: Text(strings.username),
+            subtitle: Text(username.isEmpty ? strings.noAuth : username),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (username.isNotEmpty)
+                  IconButton(
                     icon: const Icon(Icons.clear_rounded, size: 18),
-                    tooltip: text.clearAuth,
-                    onPressed: () => ref.read(ConfigOptions.socksServerUsername.notifier).update(''),
+                    tooltip: strings.clearAuth,
+                    onPressed: () => ref.read(usernamePref.notifier).update(''),
                   ),
+                const Icon(Icons.edit_outlined),
+              ],
+            ),
             onTap: editUsername,
           ),
           ListTile(
             leading: Icon(password.isEmpty ? Icons.lock_open_rounded : Icons.key_rounded),
-            title: Text(text.password),
+            title: Text(strings.password),
             subtitle: password.isEmpty
-                ? Text(text.noAuth)
+                ? Text(strings.noAuth)
                 : passwordRevealed.value
                 ? ProxySecretText(password, style: theme.textTheme.bodyMedium)
                 : const Text('••••••••'),
-            trailing: password.isEmpty
-                ? null
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: passwordRevealed.value ? t.dialogs.qrCode.hidePassword : t.dialogs.qrCode.showPassword,
-                        icon: Icon(
-                          passwordRevealed.value ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                          size: 20,
-                        ),
-                        onPressed: () => passwordRevealed.value = !passwordRevealed.value,
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.clear_rounded, size: 18),
-                        tooltip: text.clearAuth,
-                        onPressed: () => ref.read(ConfigOptions.socksServerPassword.notifier).update(''),
-                      ),
-                    ],
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (password.isNotEmpty) ...[
+                  IconButton(
+                    tooltip: passwordRevealed.value ? t.dialogs.qrCode.hidePassword : t.dialogs.qrCode.showPassword,
+                    icon: Icon(
+                      passwordRevealed.value ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                      size: 20,
+                    ),
+                    onPressed: () => passwordRevealed.value = !passwordRevealed.value,
                   ),
+                  IconButton(
+                    icon: const Icon(Icons.clear_rounded, size: 18),
+                    tooltip: strings.clearAuth,
+                    onPressed: () => ref.read(passwordPref.notifier).update(''),
+                  ),
+                ],
+                const Icon(Icons.edit_outlined),
+              ],
+            ),
             onTap: editPassword,
           ),
           Padding(
@@ -338,30 +545,30 @@ class SocksServerSection extends HookConsumerWidget {
                         const Gap(8),
                         Expanded(
                           child: Text(
-                            text.addressCard,
+                            strings.addressCard,
                             style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary),
                           ),
                         ),
                         TextButton.icon(
                           onPressed: () {
-                            Clipboard.setData(ClipboardData(text: socksUri));
-                            ref.read(inAppNotificationControllerProvider).showSuccessToast(text.copied);
+                            Clipboard.setData(ClipboardData(text: proxyUri));
+                            ref.read(inAppNotificationControllerProvider).showSuccessToast(strings.copied);
                           },
                           icon: const Icon(Icons.copy_rounded, size: 16),
-                          label: Text(text.copied == 'Скопировано' ? 'Копировать' : 'Copy'),
+                          label: Text(strings.copied == 'Скопировано' ? 'Копировать' : 'Copy'),
                         ),
                       ],
                     ),
                     const Gap(4),
                     SelectableText(
-                      socksUri,
+                      proxyUri,
                       textDirection: TextDirection.ltr,
                       style: theme.textTheme.bodyMedium?.copyWith(fontFamily: 'monospace'),
                     ),
                     if (effectiveBindIp == '0.0.0.0' && primaryLanIp != null) ...[
                       const Gap(4),
                       Text(
-                        '${text.lanConnectHint}: $primaryLanIp:$port',
+                        '${strings.lanConnectHint}: $primaryLanIp:$port',
                         style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                       ),
                     ],

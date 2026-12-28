@@ -62,15 +62,32 @@ func proxyUsers(username, secret string) []auth.User {
 	return []auth.User{{Username: username, Password: secret}}
 }
 
-// socksServerUsers returns the exact custom credential for the dedicated SOCKS5 server, or nil
-// when both username and password are empty (no authentication).
-func socksServerUsers(username, password string) []auth.User {
+// customProxyUsers returns the exact custom credential for a dedicated proxy server (SOCKS5/HTTP),
+// or nil when both username and password are empty (no authentication).
+func customProxyUsers(username, password string) []auth.User {
 	username = strings.TrimSpace(username)
 	password = strings.TrimSpace(password)
 	if username == "" && password == "" {
 		return nil
 	}
 	return []auth.User{{Username: username, Password: password}}
+}
+
+// resolveServerListenAddr parses a custom listen IP, defaulting to 127.0.0.1 and upgrading loopback
+// to 0.0.0.0 when allowLAN is enabled.
+func resolveServerListenAddr(raw string, allowLAN bool) netip.Addr {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		raw = "127.0.0.1"
+	}
+	addr, err := netip.ParseAddr(raw)
+	if err != nil {
+		addr = netip.MustParseAddr("127.0.0.1")
+	}
+	if allowLAN && addr.IsLoopback() {
+		addr = netip.MustParseAddr("0.0.0.0")
+	}
+	return addr
 }
 
 // socksServerListeners builds the dedicated SOCKS5 server listener(s) when enabled.
@@ -81,22 +98,29 @@ func socksServerListeners(hopt *HiddifyOptions, ipv6 bool) []proxyListener {
 	if !hopt.SocksServerEnabled || hopt.SocksServerPort == 0 {
 		return nil
 	}
-	raw := strings.TrimSpace(hopt.SocksServerListen)
-	if raw == "" {
-		raw = "127.0.0.1"
-	}
-	addr, err := netip.ParseAddr(raw)
-	if err != nil {
-		addr = netip.MustParseAddr("127.0.0.1")
-	}
-	if hopt.SocksServerAllowLAN && addr.IsLoopback() {
-		addr = netip.MustParseAddr("0.0.0.0")
-	}
+	addr := resolveServerListenAddr(hopt.SocksServerListen, hopt.SocksServerAllowLAN)
 	return []proxyListener{{
 		tag:   InboundSocksTag + addr.String(),
 		addr:  addr,
 		port:  hopt.SocksServerPort,
-		users: socksServerUsers(hopt.SocksServerUsername, hopt.SocksServerPassword),
+		users: customProxyUsers(hopt.SocksServerUsername, hopt.SocksServerPassword),
+	}}
+}
+
+// httpServerListeners builds the dedicated HTTP/HTTPS proxy server listener(s) when enabled.
+// Runs in all service modes (VPN, System Proxy, Proxy). Default listen IP is 127.0.0.1;
+// when HttpServerAllowLAN is enabled and listen IP is loopback/empty, binds 0.0.0.0 so all
+// devices on the local network can connect.
+func httpServerListeners(hopt *HiddifyOptions, ipv6 bool) []proxyListener {
+	if !hopt.HttpServerEnabled || hopt.HttpServerPort == 0 {
+		return nil
+	}
+	addr := resolveServerListenAddr(hopt.HttpServerListen, hopt.HttpServerAllowLAN)
+	return []proxyListener{{
+		tag:   InboundHttpTag + addr.String(),
+		addr:  addr,
+		port:  hopt.HttpServerPort,
+		users: customProxyUsers(hopt.HttpServerUsername, hopt.HttpServerPassword),
 	}}
 }
 

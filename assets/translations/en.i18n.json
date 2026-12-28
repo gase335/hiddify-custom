@@ -786,6 +786,14 @@
           "addressCard": "SOCKS5 connection address",
           "lanConnectHint": "Connect other devices in LAN to",
           "copied": "Copied"
+        },
+        "httpServer": {
+          "group": "HTTP Proxy Server",
+          "enable": "Enable HTTP proxy server",
+          "enableHint": "HTTP/HTTPS proxy always available in VPN and Proxy modes",
+          "listenIpTitle": "Select HTTP Proxy Listen IP",
+          "port": "HTTP proxy port",
+          "addressCard": "HTTP proxy connection address"
         }
       },
       "tlsTricks": {
@@ -1339,6 +1347,7 @@
       "copyLink": "Copy link",
       "telegramLink": "Telegram link",
       "fullLink": "Full link",
+      "httpLink": "HTTP proxy link",
       "portRange": "Use a port from 1024 to 65535",
       "passwordTooShort": "At least 4 characters",
       "edit": "Edit"

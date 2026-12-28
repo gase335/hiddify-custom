@@ -144,15 +144,19 @@ jobs:
           @"
           @echo off
           setlocal
-          set PORT=10808
-          if not "%~1"=="" set PORT=%~1
-          echo Adding Windows Firewall rule for Hiddify SOCKS5 LAN access (TCP/UDP port %PORT%)...
+          set SOCKS_PORT=10808
+          set HTTP_PORT=10809
+          if not "%~1"=="" set SOCKS_PORT=%~1
+          if not "%~2"=="" set HTTP_PORT=%~2
+          echo Adding Windows Firewall rules for Hiddify SOCKS5 (%SOCKS_PORT%) and HTTP (%HTTP_PORT%) LAN access...
           netsh advfirewall firewall delete rule name="Hiddify SOCKS5 LAN" >nul 2>&1
-          netsh advfirewall firewall add rule name="Hiddify SOCKS5 LAN" dir=in action=allow protocol=TCP localport=%PORT% profile=private,domain,public
-          netsh advfirewall firewall add rule name="Hiddify SOCKS5 LAN" dir=in action=allow protocol=UDP localport=%PORT% profile=private,domain,public
-          echo Done! Devices in your local network can now connect to port %PORT%.
+          netsh advfirewall firewall add rule name="Hiddify SOCKS5 LAN" dir=in action=allow protocol=TCP localport=%SOCKS_PORT% profile=private,domain,public
+          netsh advfirewall firewall add rule name="Hiddify SOCKS5 LAN" dir=in action=allow protocol=UDP localport=%SOCKS_PORT% profile=private,domain,public
+          netsh advfirewall firewall delete rule name="Hiddify HTTP Proxy LAN" >nul 2>&1
+          netsh advfirewall firewall add rule name="Hiddify HTTP Proxy LAN" dir=in action=allow protocol=TCP localport=%HTTP_PORT% profile=private,domain,public
+          echo Done! Devices in your local network can now connect to SOCKS5 :%SOCKS_PORT% and HTTP :%HTTP_PORT%.
           pause
-          "@ | Set-Content -Encoding ASCII -Path dist\Hiddify\Allow-SOCKS5-LAN-Firewall.bat
+          "@ | Set-Content -Encoding ASCII -Path dist\Hiddify\Allow-Proxy-LAN-Firewall.bat
           Compress-Archive -Path dist\Hiddify -DestinationPath dist\Hiddify-Windows-Portable-x64.zip -Force
           Get-ChildItem dist\Hiddify-Windows-Portable-x64.zip
 
@@ -201,5 +205,5 @@ jobs:
           git tag -f $tag
           git push -f origin $tag
           gh release create $tag dist\Hiddify-Windows-Portable-x64.zip `
-            --title "Hiddify 5.9.15 Portable (SOCKS5 + 3-Sub Pool)" `
-            --notes "Custom Windows x64 Portable build with dedicated SOCKS5 server (custom login/password or none, custom bind IP with LAN IP suggestions, LAN access), 3-subscription warm failover pool (1s timeout), and Windows 10 non-ASCII/Cyrillic path crash fix (Flutter 3.38.10 + matching VC++ CRT DLLs)."
+            --title "Hiddify 5.9.15 Portable (SOCKS5 + HTTP Proxy + 3-Sub Pool)" `
+            --notes "Custom Windows x64 Portable build with dedicated SOCKS5 & HTTP proxy servers (custom login/password or none, custom bind IP with LAN IP suggestions, LAN access), editable proxy username in quick proxy dialog, 3-subscription warm failover pool (1s timeout), and Windows 10 non-ASCII/Cyrillic path crash fix (Flutter 3.38.10 + matching VC++ CRT DLLs)."

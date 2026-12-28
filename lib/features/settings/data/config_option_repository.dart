@@ -228,6 +228,23 @@ abstract class ConfigOptions {
 
   static final socksServerAllowLan = PreferencesNotifier.create<bool, bool>("socks-server-allow-lan", false);
 
+  /// Dedicated HTTP/HTTPS proxy server settings (works in VPN, System Proxy, and Proxy modes).
+  static final httpServerEnabled = PreferencesNotifier.create<bool, bool>("http-server-enabled", true);
+
+  static final httpServerListen = PreferencesNotifier.create<String, String>("http-server-listen", "127.0.0.1");
+
+  static final httpServerPort = PreferencesNotifier.create<int, int>(
+    "http-server-port",
+    10809,
+    validator: (value) => isPort(value.toString()),
+  );
+
+  static final httpServerUsername = PreferencesNotifier.create<String, String>("http-server-username", "");
+
+  static final httpServerPassword = PreferencesNotifier.create<String, String>("http-server-password", "");
+
+  static final httpServerAllowLan = PreferencesNotifier.create<bool, bool>("http-server-allow-lan", false);
+
   /// Multi-subscription warm failover pool (up to 3 profiles).
   static final poolEnabled = PreferencesNotifier.create<bool, bool>("subscription-pool-enabled", false);
 
@@ -512,6 +529,8 @@ abstract class ConfigOptions {
     "lan-sharing-username",
     "socks-server-username",
     "socks-server-password",
+    "http-server-username",
+    "http-server-password",
   };
 
   static final Map<String, StateNotifierProvider<PreferencesNotifier, dynamic>> preferences = {
@@ -558,6 +577,12 @@ abstract class ConfigOptions {
     "socks-server-username": socksServerUsername,
     "socks-server-password": socksServerPassword,
     "socks-server-allow-lan": socksServerAllowLan,
+    "http-server-enabled": httpServerEnabled,
+    "http-server-listen": httpServerListen,
+    "http-server-port": httpServerPort,
+    "http-server-username": httpServerUsername,
+    "http-server-password": httpServerPassword,
+    "http-server-allow-lan": httpServerAllowLan,
     "subscription-pool-enabled": poolEnabled,
     "subscription-pool-profile-1": poolProfile1Id,
     "subscription-pool-profile-2": poolProfile2Id,
@@ -712,6 +737,12 @@ abstract class ConfigOptions {
       socksServerUsername: ref.watch(socksServerUsername),
       socksServerPassword: ref.watch(socksServerPassword),
       socksServerAllowLan: ref.watch(socksServerAllowLan),
+      httpServerEnabled: ref.watch(httpServerEnabled),
+      httpServerListen: ref.watch(httpServerListen),
+      httpServerPort: ref.watch(httpServerPort),
+      httpServerUsername: ref.watch(httpServerUsername),
+      httpServerPassword: ref.watch(httpServerPassword),
+      httpServerAllowLan: ref.watch(httpServerAllowLan),
       subscriptionPool: SingboxSubscriptionPoolOption(
         enabled: ref.watch(poolEnabled),
         profilePaths: [
