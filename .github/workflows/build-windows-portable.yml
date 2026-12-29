@@ -15,10 +15,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: hiddify-core/go.mod
           cache-dependency-path: hiddify-core/go.sum
@@ -57,7 +57,7 @@ jobs:
           ls -lh bin/
 
       - name: Upload hiddify-core Windows binaries
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hiddify-core-windows-amd64
           path: |
@@ -76,7 +76,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -90,7 +90,7 @@ jobs:
         run: flutter --version
 
       - name: Download hiddify-core Windows binaries
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: hiddify-core-windows-amd64
           path: hiddify-core/bin
@@ -189,7 +189,7 @@ jobs:
           Remove-Item -Recurse -Force $testRoot -ErrorAction SilentlyContinue
 
       - name: Upload Portable ZIP artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Hiddify-Windows-Portable-x64
           path: dist/Hiddify-Windows-Portable-x64.zip
